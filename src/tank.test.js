@@ -6,12 +6,17 @@ import {
   cruiseSpeed,
   eatPad,
   formatOrientation,
+  createPointerPresses,
   glyphFor,
   growFont,
   isWedged,
   overlapsPoint,
   pickVelocity,
   poofRemaining,
+  pressDown,
+  pressMove,
+  pressUp,
+  sanitizeFishName,
   SPECIES,
   spinDegrees,
   stepBody,
@@ -130,6 +135,35 @@ describe('orientation', () => {
   });
 });
 
+describe('one press', () => {
+  it('counts one pointerdown once, and ignores a second event on that same press', () => {
+    const state = createPointerPresses();
+    assert.equal(pressDown(state, 1, 40, 50, 1000), true);
+    assert.equal(pressDown(state, 1, 40, 50, 1005), false);
+  });
+
+  it('counts a touch and the compatibility mouse event at the same spot as one click', () => {
+    const state = createPointerPresses();
+    assert.equal(pressDown(state, 4, 80, 90, 2000), true);
+    assert.equal(pressDown(state, 9, 82, 91, 2030), false);
+  });
+
+  it('counts a later press as its own click', () => {
+    const state = createPointerPresses();
+    assert.equal(pressDown(state, 1, 10, 10, 0), true);
+    pressUp(state, 1);
+    assert.equal(pressDown(state, 2, 10, 10, 500), true);
+  });
+
+  it('does not treat a stationary press as a drag of extra clicks', () => {
+    const state = createPointerPresses();
+    pressDown(state, 1, 100, 100, 0);
+    assert.equal(pressMove(state, 1, 104, 102, 60), false);
+    assert.equal(pressMove(state, 1, 130, 100, 60), true);
+    assert.equal(pressMove(state, 1, 140, 100, 80), false);
+  });
+});
+
 describe('poof timer', () => {
   it('is thirty seconds', () => {
     assert.equal(POOF_MS, 30_000);
@@ -155,6 +189,23 @@ describe('glyphs and cruise', () => {
     const species = { right: '><>', left: '<><' };
     assert.equal(glyphFor(species, 10), '><>');
     assert.equal(glyphFor(species, -3), '<><');
+  });
+
+  it('puts a custom name inside the body and keeps the head and tail', () => {
+    const wide = { right: '><(((°>', left: '<°)))><' };
+    const slim = { right: '><>', left: '<><' };
+    assert.equal(glyphFor(wide, 10, 'goldie'), '><(((goldie°>');
+    assert.equal(glyphFor(wide, -4, 'goldie'), '<°goldie)))><');
+    assert.equal(glyphFor(slim, 10, 'bub'), '><bub>');
+    assert.equal(glyphFor(slim, -4, 'bub'), '<bub><');
+    assert.equal(glyphFor(wide, 10, '   '), wide.right);
+  });
+
+  it('trims a typed name so it fits in the body', () => {
+    assert.equal(sanitizeFishName('  goldie  '), 'goldie');
+    assert.equal(sanitizeFishName('a\nb'), 'ab');
+    assert.equal(sanitizeFishName(''), '');
+    assert.equal(sanitizeFishName('0123456789abcdefXYZ'), '0123456789abcdef');
   });
 
   it('picks a diagonal cruise so it can hit both edges', () => {

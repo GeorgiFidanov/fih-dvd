@@ -91,8 +91,78 @@ export function growFont(size, max = 520) {
   return Math.min(max, Math.round(next * 10) / 10);
 }
 
-export function glyphFor(species, vx) {
-  return vx < 0 ? species.left : species.right;
+/** How far a press can wander and still be the same click, not a drag. */
+export const PRESS_SLOP = 12;
+
+/**
+ * A touch press is often followed almost immediately by a compatibility
+ * mouse press at the same spot. Treat that pair as one click.
+ */
+export const PRESS_DEDUPE_MS = 80;
+
+const NAME_MAX = 16;
+
+export function createPointerPresses() {
+  return { active: new Map(), recent: [] };
+}
+
+/**
+ * One physical press sprinkles once. A second pointerdown for the same
+ * finger, or a compatibility mouse event on top of it, does not.
+ */
+export function pressDown(state, pointerId, x, y, now, dedupeMs = PRESS_DEDUPE_MS) {
+  if (state.active.has(pointerId)) return false;
+  const echo = state.recent.some(
+    (press) =>
+      press.pointerId !== pointerId &&
+      now - press.at <= dedupeMs &&
+      Math.hypot(press.x - x, press.y - y) <= PRESS_SLOP * 2,
+  );
+  if (echo) return false;
+  state.active.set(pointerId, { x, y, at: now, last: now });
+  state.recent.push({ pointerId, x, y, at: now });
+  const cutoff = now - dedupeMs;
+  state.recent = state.recent.filter((press) => press.at >= cutoff);
+  return true;
+}
+
+/** Trail food only after the pointer has actually moved away from the press. */
+export function pressMove(state, pointerId, x, y, now, gapMs = 48) {
+  const press = state.active.get(pointerId);
+  if (!press) return false;
+  if (Math.hypot(x - press.x, y - press.y) < PRESS_SLOP) return false;
+  if (now - press.last < gapMs) return false;
+  press.last = now;
+  return true;
+}
+
+export function pressUp(state, pointerId) {
+  state.active.delete(pointerId);
+}
+
+/** Trim a typed fish name so it can sit inside the body glyph. */
+export function sanitizeFishName(name, max = NAME_MAX) {
+  const cleaned = String(name ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return Array.from(cleaned).slice(0, max).join('');
+}
+
+/**
+ * Place a name in the belly, keeping the tail and the head.
+ * `><(((°>` becomes `><(((goldie°>`; `<><` becomes `<bub><`.
+ */
+export function glyphFor(species, vx, name = '') {
+  const glyph = vx < 0 ? species.left : species.right;
+  const label = sanitizeFishName(name);
+  if (!label) return glyph;
+  if (vx < 0) {
+    const cut = glyph.length > 3 ? 2 : 1;
+    return `${glyph.slice(0, cut)}${label}${glyph.slice(cut)}`;
+  }
+  const cut = glyph.length > 3 ? glyph.length - 2 : glyph.length - 1;
+  return `${glyph.slice(0, cut)}${label}${glyph.slice(cut)}`;
 }
 
 export function poofRemaining(now, stuckAt, poofMs = POOF_MS) {

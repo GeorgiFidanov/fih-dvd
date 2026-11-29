@@ -9,25 +9,37 @@
       name="description"
       content="A terminal aquarium. Fish bounce around the glass, eat the characters you sprinkle, and grow until they are stuck."
     />
-    <title>tty aquarium</title>
+    <title>fih dvd zoo</title>
   </head>
   <body>
     <div id="crt">
       <header class="chrome">
         <div class="titlebar">
-          <span class="cmd"><span class="prompt">aquarium@tty</span><span class="path">:/dev/tank</span><span class="blink" aria-hidden="true"></span></span>
+          <span class="cmd"><span class="prompt">Fih zoo </span><span class="path">:/dev/tank</span><span class="blink" aria-hidden="true"></span></span>
           <span id="orient-readout">detecting screen…</span>
         </div>
         <p id="status" class="status" aria-live="polite">filling the tank…</p>
       </header>
 
-      <main id="tank" aria-label="Terminal aquarium. Tap to sprinkle characters.">
+      <main id="tank" aria-label="Terminal fih zoo. Tap to sprinkle characters.">
         <pre id="water" aria-hidden="true"></pre>
         <div id="bubbles" class="bubbles" aria-hidden="true"></div>
         <div id="food" aria-hidden="true"></div>
         <div id="fishes" aria-hidden="true"></div>
         <div id="sand" aria-hidden="true"></div>
       </main>
+
+      <form id="name-gate" class="name-gate" hidden autocomplete="off">
+        <div class="name-card">
+          <p class="name-prompt"><span class="prompt">Fih dvd Zoo</span> name your fish</p>
+          <div id="name-form-fields">
+            <label>1 <input name="fish0" maxlength="16" spellcheck="false" autocapitalize="off" enterkeyhint="next" aria-label="Name for fish 1" /></label>
+            <label>2 <input name="fish1" maxlength="16" spellcheck="false" autocapitalize="off" enterkeyhint="next" aria-label="Name for fish 2" /></label>
+            <label>3 <input name="fish2" maxlength="16" spellcheck="false" autocapitalize="off" enterkeyhint="done" aria-label="Name for fish 3" /></label>
+          </div>
+          <button type="submit">swim</button>
+        </div>
+      </form>
 
       <footer class="chrome hint">
         <span class="hint-long">tap or drag the glass to sprinkle characters. fish eat them and grow. a fish that fills the pane poofs after 30s.</span>

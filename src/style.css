@@ -272,6 +272,78 @@ footer.chrome {
   }
 }
 
+.name-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 1rem;
+  background: rgba(3, 8, 6, 0.72);
+  touch-action: auto;
+}
+
+.name-gate[hidden] {
+  display: none;
+}
+
+.name-card {
+  width: min(28rem, 100%);
+  padding: 1rem 1.1rem 1.15rem;
+  background: rgba(4, 14, 9, 0.94);
+  border: 1px solid var(--line);
+}
+
+.name-prompt {
+  margin: 0 0 0.85rem;
+}
+
+#name-form-fields label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.5rem;
+  color: var(--phosphor-dim);
+}
+
+.name-gate input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--phosphor);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--phosphor-dim);
+  border-radius: 0;
+  padding: 0.25rem 0.1rem;
+  caret-color: var(--phosphor);
+  touch-action: manipulation;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.name-gate input:focus {
+  outline: none;
+  border-bottom-color: var(--phosphor);
+}
+
+.name-gate button {
+  margin-top: 0.75rem;
+  font: inherit;
+  color: var(--bg);
+  background: var(--phosphor);
+  border: 0;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+}
+
+.name-gate button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
 @keyframes blink {
   50% {
     opacity: 0;

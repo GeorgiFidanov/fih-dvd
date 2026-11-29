@@ -9,17 +9,23 @@ import {
   cruiseSpeed,
   eatPad,
   formatOrientation,
+  createPointerPresses,
   glyphFor,
   growFont,
   isWedged,
   overlapsPoint,
   pickVelocity,
   poofRemaining,
+  pressDown,
+  pressMove,
+  pressUp,
+  sanitizeFishName,
   spinDegrees,
   stepBody,
 } from './tank.js';
 
-const NAMES = ['goldie', 'bub', 'cod'];
+const DEFAULT_NAMES = ['maznio', 'telec', 'antonio'];
+const NAME_KEY = 'fih-nam';
 const FLAKE_CAP = 80;
 const POOF_HOLD_MS = 680;
 
@@ -35,14 +41,14 @@ const status = document.querySelector('#status');
 
 const fishes = [];
 const flakes = [];
-const pointers = new Set();
-const lastSprinkle = new Map();
+const presses = createPointerPresses();
 
 let orientation = null;
 let lastFrame = 0;
 let lastStatus = '';
 let waterKey = '';
 let spinTimer = 0;
+let swimming = false;
 
 sand.textContent = '≈~'.repeat(80);
 
@@ -157,7 +163,7 @@ function relaunch(fish, bounds) {
 
 function paintFish(fish, now) {
   const poofing = fish.state === 'poof';
-  fish.el.textContent = poofing ? '* poof *' : glyphFor(fish.species, fish.vx);
+  fish.el.textContent = poofing ? '* poof *' : glyphFor(fish.species, fish.vx, fish.name);
   fish.el.style.fontSize = `${poofing ? Math.max(18, fish.fontSize * 0.45) : fish.fontSize}px`;
   fish.el.style.color = fish.state === 'swim' ? COLORS[fish.colorIndex % COLORS.length] : 'var(--stuck)';
   fish.el.style.zIndex = fish.state === 'swim' ? '3' : '1';
@@ -201,14 +207,38 @@ function spawnFlake(x, y, opts = {}) {
   flakes.push(flake);
 }
 
-function sprinkle(clientX, clientY, count) {
+function tankPoint(clientX, clientY) {
   const rect = tank.getBoundingClientRect();
   const x = clientX - rect.left;
   const y = clientY - rect.top;
-  if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+  if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
+  return { x, y, rect };
+}
+
+function fishAt(x, y) {
+  let hit = null;
+  let best = Infinity;
+  for (const fish of fishes) {
+    if (fish.state === 'poof') continue;
+    if (!overlapsPoint(fish, x, y, 0)) continue;
+    const dx = fish.x + fish.w / 2 - x;
+    const dy = fish.y + fish.h / 2 - y;
+    const dist = dx * dx + dy * dy;
+    if (dist < best) {
+      best = dist;
+      hit = fish;
+    }
+  }
+  return hit;
+}
+
+function sprinkle(clientX, clientY, count, exact = false) {
+  const point = tankPoint(clientX, clientY);
+  if (!point) return;
+  const { x, y, rect } = point;
   for (let i = 0; i < count; i++) {
-    const ox = (Math.random() + Math.random() - 1) * 42;
-    const oy = (Math.random() + Math.random() - 1) * 32;
+    const ox = exact ? 0 : (Math.random() + Math.random() - 1) * 42;
+    const oy = exact ? 0 : (Math.random() + Math.random() - 1) * 32;
     spawnFlake(
       Math.min(rect.width - 6, Math.max(2, x + ox)),
       Math.min(rect.height - sand.offsetHeight - 6, Math.max(2, y + oy)),
@@ -369,23 +399,33 @@ function frame(now) {
 }
 
 tank.addEventListener('pointerdown', (event) => {
-  pointers.add(event.pointerId);
-  lastSprinkle.set(event.pointerId, performance.now());
-  tank.setPointerCapture?.(event.pointerId);
-  sprinkle(event.clientX, event.clientY, 12);
+  if (!swimming || event.button !== 0) return;
+  const point = tankPoint(event.clientX, event.clientY);
+  if (!point) return;
+  const now = performance.now();
+  if (!pressDown(presses, event.pointerId, point.x, point.y, now)) return;
+  event.preventDefault();
+  try {
+    tank.setPointerCapture?.(event.pointerId);
+  } catch {
+    /* a drag can still feed while the pointer stays over the tank */
+  }
+  const onFish = fishAt(point.x, point.y);
+  sprinkle(event.clientX, event.clientY, onFish ? 1 : 12, Boolean(onFish));
 });
 
 tank.addEventListener('pointermove', (event) => {
-  if (!pointers.has(event.pointerId)) return;
+  if (!swimming) return;
   const now = performance.now();
-  if (now - (lastSprinkle.get(event.pointerId) ?? 0) < 48) return;
-  lastSprinkle.set(event.pointerId, now);
-  sprinkle(event.clientX, event.clientY, 3);
+  const point = tankPoint(event.clientX, event.clientY);
+  if (!point) return;
+  if (!pressMove(presses, event.pointerId, point.x, point.y, now)) return;
+  const onFish = fishAt(point.x, point.y);
+  sprinkle(event.clientX, event.clientY, onFish ? 1 : 3, Boolean(onFish));
 });
 
 function endPointer(event) {
-  pointers.delete(event.pointerId);
-  lastSprinkle.delete(event.pointerId);
+  pressUp(presses, event.pointerId);
 }
 
 tank.addEventListener('pointerup', endPointer);
@@ -397,9 +437,48 @@ window.addEventListener('orientationchange', syncOrientation);
 window.screen?.orientation?.addEventListener?.('change', syncOrientation);
 window.matchMedia('(orientation: portrait)').addEventListener('change', syncOrientation);
 
+function savedNames() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(NAME_KEY) || 'null');
+    if (!Array.isArray(raw)) return DEFAULT_NAMES.slice();
+    return DEFAULT_NAMES.map((fallback, index) => sanitizeFishName(raw[index]) || fallback);
+  } catch {
+    return DEFAULT_NAMES.slice();
+  }
+}
+
+function startSwimming(names) {
+  if (swimming) return;
+  swimming = true;
+  const opening = tankBounds();
+  for (const name of names) fishes.push(makeFish(opening, name));
+  requestAnimationFrame(frame);
+}
+
+function openNameGate() {
+  const form = document.querySelector('#name-gate');
+  const remembered = savedNames();
+  remembered.forEach((name, index) => {
+    form.elements[`fish${index}`].value = name;
+  });
+  status.textContent = 'name your fish';
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const names = DEFAULT_NAMES.map((fallback, index) => {
+      return sanitizeFishName(form.elements[`fish${index}`].value) || fallback;
+    });
+    try {
+      localStorage.setItem(NAME_KEY, JSON.stringify(names));
+    } catch {
+      /* the names still swim for this visit */
+    }
+    form.hidden = true;
+    startSwimming(names);
+  });
+  form.hidden = false;
+  form.elements.fish0.focus();
+}
+
 spawnBubbles();
 syncOrientation();
-
-const opening = tankBounds();
-for (const name of NAMES) fishes.push(makeFish(opening, name));
-requestAnimationFrame(frame);
+openNameGate();
