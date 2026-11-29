@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#07140e" />
+    <meta
+      name="description"
+      content="A terminal aquarium. Fish bounce around the glass, eat the characters you sprinkle, and grow until they are stuck."
+    />
+    <title>tty aquarium</title>
+  </head>
+  <body>
+    <div id="crt">
+      <header class="chrome">
+        <div class="titlebar">
+          <span class="cmd"><span class="prompt">aquarium@tty</span><span class="path">:/dev/tank</span><span class="blink" aria-hidden="true"></span></span>
+          <span id="orient-readout">detecting screen…</span>
+        </div>
+        <p id="status" class="status" aria-live="polite">filling the tank…</p>
+      </header>
+
+      <main id="tank" aria-label="Terminal aquarium. Tap to sprinkle characters.">
+        <pre id="water" aria-hidden="true"></pre>
+        <div id="bubbles" class="bubbles" aria-hidden="true"></div>
+        <div id="food" aria-hidden="true"></div>
+        <div id="fishes" aria-hidden="true"></div>
+        <div id="sand" aria-hidden="true"></div>
+      </main>
+
+      <footer class="chrome hint">
+        <span class="hint-long">tap or drag the glass to sprinkle characters. fish eat them and grow. a fish that fills the pane poofs after 30s.</span>
+        <span class="hint-short">tap or drag to feed · a full fish poofs after 30s</span>
+      </footer>
+    </div>
+    <noscript>This aquarium needs JavaScript to swim.</noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
